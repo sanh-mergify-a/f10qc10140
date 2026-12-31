@@ -1,0 +1,126 @@
+# Copy of two public files, read only: github.com/Mergifyio/mergify-cli .mergify.yml, with the file it extends (github.com/Mergifyio/.github .mergify.yml) written into it. Used in our own test repository only.
+shared:
+  check_runs: &CheckRuns
+    # Any App with checks write can post a check named ci-gate.
+    - check-success=@github-actions/ci-gate
+  default_review_cond: &DefaultReviewCond
+    - "#approved-reviews-by>=1"
+    - author = dependabot[bot]
+    - author = renovate[bot]
+    # The published files (see AGENTS.md), from the branch only the App pushes.
+    - and:
+        - author = mergify-cli-mirror[bot]
+        - head ~= ^ci-bot/
+        - -files ~= ^(?!(README\.md|install\.sh|LICENSE)$|(skills|\.claude-plugin|\.codex-plugin|assets)/)
+
+queue_rules:
+  - name: dependencies
+    queue_conditions:
+      - base=main
+      - or:
+          - author = renovate[bot]
+          - author = dependabot[bot]
+    merge_method: fast-forward
+    batch_size: 7
+    batch_max_wait_time: 5min
+  - name: default
+    queue_conditions:
+      - base=main
+    commit_message_format:
+      title: pr-title
+      body: pr-body
+      trailers:
+        - approved-by
+    merge_method: squash
+
+pull_request_rules:
+  - name: request review
+    conditions:
+      - -author=dependabot[bot]
+      - -author=renovate[bot]
+      - -merged
+      - -closed
+      - and: *CheckRuns
+      - "#changes-requested-reviews-by=0"
+      - review-requested!=@devs
+      - not:
+          or: *DefaultReviewCond
+    actions:
+      request_reviews:
+        teams:
+          - devs
+
+  - name: dismiss reviews
+    conditions: []
+    actions:
+      dismiss_reviews: {}
+  - name: warn on conflicts
+    conditions:
+      - conflict
+      - '-closed'
+    actions:
+      label:
+        toggle:
+          - conflict
+  - name: label on unresolved
+    conditions:
+      - '#review-threads-unresolved>0'
+    actions:
+      label:
+        toggle:
+          - review threads unresolved
+
+
+
+merge_protections:
+  - name: 🤖 Continuous Integration
+    if: []
+    success_conditions:
+      - and: *CheckRuns
+
+  - name: 👀 Review Requirements
+    if: []
+    success_conditions:
+      - or: *DefaultReviewCond
+
+  - name: Do not merge
+    description: A comment on the pull request says why it is held and what lifts the hold.
+    if:
+      - label = do not merge
+    success_conditions:
+      - label != do not merge
+
+  - name: Enforce conventional commit
+    description: Make sure that we follow https://www.conventionalcommits.org/en/v1.0.0/
+    if: []
+    success_conditions:
+      - >-
+        title ~=
+        ^(fix|feat|internal|docs|style|refactor|perf|test|build|ci|chore|revert|ui)(?:\(.+\))?!?:
+
+  - name: 🔎 Reviews
+    if: []
+    success_conditions:
+      - "#changes-requested-reviews-by = 0"
+      - "#review-threads-unresolved = 0"
+      - "#review-requested = 0"
+
+  - name: 📕 PR description
+    if: []
+    success_conditions:
+      # must have 48+ characters on possibly multi-lines
+      - 'body ~= (?ms:.{48,})'
+
+
+
+merge_queue:
+  max_parallel_checks: 5
+
+merge_protections_settings:
+  reporting_method: deployments
+  auto_merge_conditions: true
+
+defaults:
+  actions:
+    squash:
+      commit_message: first-commit
