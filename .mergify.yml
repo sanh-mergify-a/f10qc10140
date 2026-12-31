@@ -1,4 +1,5 @@
 # Copy of two public files, read only: github.com/Mergifyio/mergify-cli .mergify.yml, with the file it extends (github.com/Mergifyio/.github .mergify.yml) written into it. Used in our own test repository only.
+# Left out: the section "defaults: actions: squash: commit_message" of the extended file. Mergify refuses it in a new repository (sunset squash action) and it has no part in this flow.
 shared:
   check_runs: &CheckRuns
     # Any App with checks write can post a check named ci-gate.
@@ -119,8 +120,3 @@ merge_queue:
 merge_protections_settings:
   reporting_method: deployments
   auto_merge_conditions: true
-
-defaults:
-  actions:
-    squash:
-      commit_message: first-commit
